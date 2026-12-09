@@ -185,7 +185,7 @@ function render(){
  for(const y of years){
   if(!requestedYears.has(y)){requestedYears.add(y);loadYear(y).then(refreshOccasions);}
  }
- root.innerHTML=header()+(feedback?'<div class="message" role="status">'+escape(feedback)+'</div>':'')+notesWarning()+(view==="month"?monthPage():view==="year"?yearPage():view==="convert"?convertPage():notesPage())+'<footer class="foot signature" data-version="0.6.0"><bdi>McKaren</bdi> · نسخهٔ '+fa('0.6.0')+'</footer></div>';
+ root.innerHTML=header()+(feedback?'<div class="message" role="status">'+escape(feedback)+'</div>':'')+notesWarning()+(view==="month"?monthPage():view==="year"?yearPage():view==="convert"?convertPage():notesPage())+'<footer class="foot signature" data-version="0.6.0"><bdi>McKaren</bdi> · نسخهٔ '+fa('0.6.0')+'<p class="storage-note">یادداشت‌ها و کارها فقط در همین مرورگر می‌مانند. برای انتقال به مرورگر یا نشانی دیگر، فایل پشتیبان بگیر.</p></footer></div>';
 }
 function refreshOccasions(){
  if(view!=="month"&&view!=="year")return;

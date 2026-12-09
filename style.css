@@ -115,3 +115,4 @@
 .note-backup{margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:12px}
 .note-backup summary{cursor:pointer;font-weight:bold;padding:5px}
 .wrap :focus-visible{outline:2px solid #b5f4df;outline-offset:2px}
+.storage-note{margin:.45rem auto 0;max-width:36rem;line-height:1.65;font-size:.8rem}
