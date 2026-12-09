@@ -9,7 +9,7 @@ const {mkdirSync,readFileSync}=require('node:fs');
 const {chromium}=require('playwright');
 const url='http://127.0.0.1:8766/';
 const output=process.env.UI_OUTPUT_DIR||'/tmp/rooznama-ui';
-const server=spawn('python3',['-m','http.server','8766','--bind','127.0.0.1'],{stdio:'ignore'});
+const server=spawn('python3',['-m','http.server','8766','--bind','127.0.0.1','--directory',process.env.UI_SITE_DIR||'.'],{stdio:'ignore'});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
  let browser;
@@ -141,6 +141,12 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   }
   const version=readFileSync('sw.js','utf8').match(/karen-rooznama-v(\d+\.\d+\.\d+)/)[1];
   assert.equal(await page.locator('footer').getAttribute('data-version'),version);
+  assert.match(await page.locator('footer .storage-note').innerText(),/فقط در همین مرورگر/);
+  if(process.env.UI_SITE_DIR){
+   const forbidden=await fetch(url+'docs/RELEASE-0.6.0.md');
+   assert.equal(forbidden.status,404,'development documentation must not be in public runtime');
+   assert.equal((await fetch(url+'data/years/1406.json')).status,404,'unverified annual data must not be published');
+  }
   // localhost is a secure context. Explicit registration tests the same shell.
   await page.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;});
   await page.reload();await page.locator('.taskitem').waitFor();
