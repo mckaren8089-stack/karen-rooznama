@@ -16,7 +16,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  try{
   for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break;}catch{}await sleep(100);}
   mkdirSync(output,{recursive:true});
-  browser=await chromium.launch({headless:true});
+  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE||undefined});
   if(process.env.UI_BASE_SHA){
    const before=await browser.newPage({viewport:{width:360,height:800},serviceWorkers:'block'});
    for(const file of ['app.js','style.css','core.mjs']){
@@ -76,13 +76,44 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await page.locator('#tasksbackupfile').setInputFiles({name:'tasks.json',mimeType:'application/json',buffer:Buffer.from(taskBackup)});
   await page.locator('.taskitem.completed').waitFor();
   await page.locator('[data-act="viewnotes"]').click();
+  const search=page.locator('#notesearch input');
+  await search.fill('يادداشت آزمايشي');
+  await page.locator('#notesearch button[type=submit]').click();
+  assert.equal(await page.locator('.historyday .noteitem').count(),1);
+  await search.fill('بدون نتیجه');
+  await page.locator('#notesearch button[type=submit]').click();
+  await page.getByText('یادداشتی با این عبارت پیدا نشد.',{exact:true}).waitFor();
+  await page.locator('.note-backup summary').click();
   const noteDownloadPromise=page.waitForEvent('download');
   await page.locator('[data-act="export"]').click();
   const noteDownload=await noteDownloadPromise;
   const notesBackup=readFileSync(await noteDownload.path(),'utf8');
   assert.ok(JSON.parse(notesBackup).notes['1405-8-11']);
   await page.locator('#backupfile').setInputFiles({name:'notes.json',mimeType:'application/json',buffer:Buffer.from(notesBackup)});
+  await page.locator('[data-act="clear-note-search"]').click();
   assert.equal(await page.locator('.noteitem').count(),1);
+  await page.locator('[data-act="today"]').click();
+  await page.locator('[data-act="jump-toggle"]').click();
+  await page.locator('#jumpform [name=y]').fill('۱۴۰۶');
+  await page.locator('#jumpform [name=m]').fill('۱۲');
+  await page.locator('#jumpform [name=d]').fill('۳۱');
+  await page.locator('#jumpform button[type=submit]').click();
+  await page.locator('#jumpform [role=alert]').waitFor();
+  assert.equal(await page.locator('#jumpform [name=d]').inputValue(),'۳۱');
+  await page.locator('#jumpform [name=m]').fill('۱');
+  await page.locator('#jumpform [name=d]').fill('۱');
+  await page.locator('#jumpform button[type=submit]').click();
+  await page.getByText('فروردین ۱۴۰۶',{exact:true}).first().waitFor();
+  await page.getByText('مناسبت‌های رسمی سال ۱۴۰۶ هنوز به روزنما افزوده نشده‌اند.',{exact:false}).waitFor();
+  await page.locator('.day.chosen').press('ArrowRight');
+  assert.equal(await page.locator('.day.chosen .num').innerText(),'۲۹');
+  assert.equal(await page.locator('.day.chosen').evaluate(el=>el===document.activeElement),true);
+  await page.locator('.day.chosen').press('ArrowLeft');
+  assert.equal(await page.locator('.day.chosen .num').innerText(),'۱');
+  await page.locator('[data-view="convert"]').click();
+  assert.equal(await page.locator('#convertform [name=y]').inputValue(),'۱۴۰۶');
+  await page.locator('#convertform button[type=submit]').click();
+  await page.getByText('21 March 2027',{exact:true}).waitFor();
   await page.locator('[data-act="today"]').click();
   // Layout and badge overlap: wait for the asynchronous save/render.
   await page.locator('[data-act="task-toggle"]').click();
@@ -108,7 +139,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
    assert.equal(layout.contained,true,'date/time outside frame at '+width);
    await page.screenshot({path:output+'/after-'+width+'.png',fullPage:true});
   }
-  assert.equal(await page.locator('footer').innerText(),'McKaren · نسخهٔ ۰.۵.۱');
+  const version=readFileSync('sw.js','utf8').match(/karen-rooznama-v(\d+\.\d+\.\d+)/)[1];
+  assert.equal(await page.locator('footer').getAttribute('data-version'),version);
   // localhost is a secure context. Explicit registration tests the same shell.
   await page.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;});
   await page.reload();await page.locator('.taskitem').waitFor();
@@ -118,6 +150,6 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await page.locator('[data-act="next"]').click();
   assert.ok(await page.locator('.days .day').count()>27);
   assert.deepEqual(errors,[]);
-  console.log('UI passed: Tehran midnight, independent today, drafts, notes/tasks, JSON, RTL 320/360/390/1280, badges, offline reload.');
+  console.log('UI passed: Tehran midnight, independent today, drafts, notes/tasks, JSON, RTL 320/360/390/1280, badges, fast date, keyboard, Persian digits, note search and full backup, offline reload.');
  }finally{if(browser)await browser.close();server.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

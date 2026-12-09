@@ -36,3 +36,15 @@ test("Corrupt or unrelated backups are rejected",()=>{
 });
 
 test("Backup restore preserves two identical notes on the same date without duplication on re-import",()=>{const input={"1405-8-7":["تکراری","تکراری"]};const once=importNotes(exportNotes(input),{});assert.equal(once.notes["1405-8-7"].length,2);const twice=importNotes(exportNotes(input),once.notes);assert.equal(twice.notes["1405-8-7"].length,2);assert.equal(twice.added,0);});
+
+
+test('local search folds Arabic/Persian typing and preserves original note indices',async()=>{
+ const {noteSearchIndices}=await import('../notes.mjs');
+ const list=['یادداشت دیگر','پیگیری جلسه‌ی ۲','كِتاب-3','گفت‌وگو در جلسه ۳'];
+ assert.deepEqual(noteSearchIndices(list,'جلسه ٢'),[1]);
+ assert.deepEqual(noteSearchIndices(list,'كتاب ۳'),[2]);
+ assert.deepEqual(noteSearchIndices(list,'گفت وگو'),[3]);
+ assert.deepEqual(noteSearchIndices(list,'  '),[0,1,2,3]);
+ assert.deepEqual(noteSearchIndices(list,'هیچ'),[]);
+ assert.deepEqual(list,['یادداشت دیگر','پیگیری جلسه‌ی ۲','كِتاب-3','گفت‌وگو در جلسه ۳']);
+});

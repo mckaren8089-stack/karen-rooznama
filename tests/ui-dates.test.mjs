@@ -23,3 +23,16 @@ test('Tehran today rolls over at Tehran midnight, regardless of host zone',()=>{
  assert.equal(todayLabel(before.day),'یکشنبه، ۱۰ آبان ۱۴۰۵');
  assert.equal(todayLabel(after.day),'دوشنبه، ۱۱ آبان ۱۴۰۵');
 });
+
+
+test('Persian and Arabic-Indic digits work without accepting malformed input',async()=>{
+ const {parseDateNumber,keyboardDayDelta,monthLength}=await import('../core.mjs');
+ assert.equal(parseDateNumber(' ۱۴۰۶ '),1406);
+ assert.equal(parseDateNumber('٠٣'),3);
+ assert.equal(parseDateNumber('2'),2);
+ for(const x of ['','۱۴ ۰۶','0x10','1.2','12e2','-2','12345'])assert.ok(Number.isNaN(parseDateNumber(x)));
+ assert.equal(monthLength(1399,12),30);
+ assert.equal(monthLength(1400,12),29);
+ assert.match(gregorianMonthRange(1600,12),/۲۲۲۲/);
+ assert.deepEqual(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Enter'].map(keyboardDayDelta),[-1,1,-7,7,null]);
+});
