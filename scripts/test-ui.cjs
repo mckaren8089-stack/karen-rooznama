@@ -184,6 +184,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await page.reload();
   await page.locator('[data-act="viewnotes"]').click();
   await page.getByText('یادداشت ۱۴۰۶ در حالت آفلاین',{exact:true}).waitFor();
+  await page.locator('[data-view="month"]').click();
   await page.locator('[data-act="jump-toggle"]').click();
   await page.locator('#jumpform [name=y]').fill('۱۴۰۶');
   await page.locator('#jumpform [name=m]').fill('۱۲');
