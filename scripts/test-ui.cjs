@@ -33,6 +33,14 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await page.clock.install({time:new Date('2026-11-01T20:29:58Z')});
   await page.clock.pauseAt(new Date('2026-11-01T20:29:58Z'));
   await page.goto(url);await page.locator('.days .day').first().waitFor();
+  assert.equal(await page.title(),'روزنمای کارن | Karen Rooznama');
+  for(const view of ['month','year','convert','notes']){
+   await page.locator('[data-view="'+view+'"]').click();
+   assert.equal(await page.locator('h1').innerText(),'روزنمای کارن');
+   assert.doesNotMatch(await page.locator('#app').innerText(),/روز\s+روز\s*(?:منا|نما)|روزمنا|روز\s+منا(?=\s|$)/u);
+  }
+  await page.locator('[data-view="month"]').click();
+  assert.deepEqual(await context.cookies(),[],'app calendar must not set a cookie on its own origin');
   const date=()=>page.locator('.todaydate').innerText();
   assert.equal(await date(),'یکشنبه، ۱۰ آبان ۱۴۰۵');
   assert.equal(await page.locator('.gregorianrange').innerText(),'اکتبر ۲۰۲۶ – نوامبر ۲۰۲۶');
@@ -104,13 +112,13 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await page.locator('#jumpform [name=d]').fill('۱');
   await page.locator('#jumpform button[type=submit]').click();
   await page.getByText('فروردین ۱۴۰۶',{exact:true}).first().waitFor();
-  await page.getByText('مناسبت‌های غیرمذهبی این ماه بازبینی شده‌اند',{exact:false}).waitFor();
   await page.locator('.occasion-panel').getByText('آغاز نوروز',{exact:true}).waitFor();
   await page.locator('[data-act="next"]').click();
   await page.locator('.occasion-panel').getByText('روز بزرگداشت سعدی',{exact:true}).waitFor();
   await page.locator('[data-act="next"]').click();
-  await page.locator('.occasion-panel').getByText('مناسبت‌های رسمی این ماه هنوز به روزنما افزوده نشده‌اند.',{exact:false}).waitFor();
+  await page.locator('.occasion-panel').getByText('بزرگداشت ملاصدرا',{exact:true}).waitFor();
   assert.equal(await page.locator('.occasion-panel').getByText('مناسبتی ثبت نشده است.',{exact:true}).count(),0);
+  assert.equal(await page.locator('.occasion-panel').getByText('هنوز به روزنما افزوده نشده‌اند',{exact:false}).count(),0);
   await page.locator('[data-act="prev"]').click();
   await page.locator('[data-act="prev"]').click();
   await page.locator('.occasion-panel').getByText('آغاز نوروز',{exact:true}).waitFor();
@@ -154,7 +162,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   if(process.env.UI_SITE_DIR){
    const forbidden=await fetch(url+'docs/RELEASE-0.6.0.md');
    assert.equal(forbidden.status,404,'development documentation must not be in public runtime');
-   assert.equal((await fetch(url+'data/years/1406.json')).status,200,'reviewed Farvardin data must be present in the runtime candidate');
+   assert.equal((await fetch(url+'data/years/1406.json')).status,200,'reviewed 1406 data must be present in the runtime candidate');
   }
   // localhost is a secure context. Explicit registration tests the same shell.
   await page.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;});
@@ -182,6 +190,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await page.locator('#jumpform [name=d]').fill('۲۹');
   await page.locator('#jumpform button[type=submit]').click();
   await page.locator('.occasion-panel').getByText('ملی‌شدن صنعت نفت ایران (۱۳۲۹)',{exact:true}).waitFor();
+  assert.deepEqual(await context.cookies(),[],'synthetic notes and actions must not set app cookies');
   assert.deepEqual(errors,[]);
   console.log('UI passed: Tehran midnight, independent today, drafts, notes/tasks, JSON, RTL 320/360/390/1280, badges, fast date, keyboard, Persian digits, note search and full backup, offline reload.');
  }finally{if(browser)await browser.close();server.kill();}
