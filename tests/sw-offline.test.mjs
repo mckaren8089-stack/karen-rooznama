@@ -19,6 +19,7 @@ function harness(){
     options.signal?.addEventListener("abort",()=>reject(Error("aborted")),{once:true});
    });
   }
+  if(report.status && url===report.status.path)return new Response("origin error",{status:report.status.code});
   if(url.endsWith("missing.mjs"))return new Response("missing",{status:404});
   return new Response("online:"+url,{status:200});
  };
@@ -129,4 +130,24 @@ test("a stalled network request yields cached navigation rather than spinning fo
  assert.equal(response.status,200);
  assert.ok((await response.text()).endsWith("/karen-rooznama/"));
  assert.ok(Date.now()-started<700,"cached app must be returned promptly");
+});
+
+test("a server outage at a calendar entry point falls back to the saved calendar",async()=>{
+ const h=harness();await h.lifecycle("install");
+ for(const [path,code] of [["./",503],["./index.html",502],["./?mode=calendar",504]]){
+  h.report.status={path:new URL(path,SCOPE).href,code};
+  const response=await h.request(path,"navigate");
+  assert.equal(response.status,200,"cached calendar should replace "+code+" at "+path);
+  assert.match(await response.text(),/^online:/);
+ }
+});
+
+test("the outage fallback does not hide not-found or authentication responses",async()=>{
+ const h=harness();await h.lifecycle("install");
+ for(const [path,code] of [["./",404],["./index.html",403],["./not-a-calendar-entry",503]]){
+  h.report.status={path:new URL(path,SCOPE).href,code};
+  const response=await h.request(path,"navigate");
+  assert.equal(response.status,code);
+  assert.equal(await response.text(),"origin error");
+ }
 });
