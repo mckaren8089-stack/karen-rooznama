@@ -113,9 +113,11 @@ function noteItems(day,items,indices=items.map((_,i)=>i)){
   return '<div class="noteitem"><span>'+escape(x)+'</span><button type="button" class="noteeditbtn" data-act="edit" data-key="'+day+'" data-index="'+i+'" aria-label="ویرایش یادداشت">ویرایش</button><button type="button" class="remove" data-act="delete" data-key="'+day+'" data-index="'+i+'" aria-label="حذف یادداشت">×</button></div>';
  }).join("");
 }
-function occasionStatus(year){
- const status=yearCoverage(year);
+function occasionStatus(year,sourceMonth){
+ const status=yearCoverage(year,sourceMonth);
  if(status==="reviewed-nonreligious")return "";
+ if(status==="reviewed-partial-month")return '<p class="muted" role="status">مناسبت‌های غیرمذهبی این ماه بازبینی شده‌اند؛ پوشش همهٔ ماه‌های '+fa(year)+' هنوز کامل نیست.</p>';
+ if(status==="month-not-imported")return '<p class="muted" role="status">مناسبت‌های رسمی این ماه هنوز به روزنما افزوده نشده‌اند. تاریخ‌ها و یادداشت‌ها قابل استفاده‌اند.</p>';
  if(status==="not-imported")return '<p class="muted" role="status">مناسبت‌های رسمی سال '+fa(year)+' هنوز به روزنما افزوده نشده‌اند. تاریخ‌ها و یادداشت‌ها قابل استفاده‌اند.</p>';
  if(status==="unavailable")return '<p class="muted" role="status">مناسبت‌های سال '+fa(year)+' فعلاً در دسترس نیستند.</p><button class="btn" type="button" data-act="retry-year" data-year="'+year+'">تلاش دوباره برای دریافت مناسبت‌ها</button>';
  if(status==="pending-load")return '<p class="muted" role="status">در حال دریافت مناسبت‌های رسمی این سال…</p>';
@@ -142,9 +144,9 @@ function taskSection(day){
  +'</div><input type="file" id="tasksbackupfile" accept=".json,application/json" hidden aria-label="انتخاب فایل پشتیبان کارها"></section>';
 }
 function occasionPanel(){
- const ms=toMs(selected.y,selected.m,selected.d),events=eventsOn(selected);
+ const ms=toMs(selected.y,selected.m,selected.d),events=eventsOn(selected),coverage=yearCoverage(selected.y,selected.m);
  const displayed=(weekday(ms)===6?'<div class="event h">جمعه · تعطیلی هفتگی</div>':'')+events.map(x=>'<div class="event'+(x.holiday?' h':'')+'">'+escape(x.title)+'</div>').join("");
- return '<div class="occasion-panel"><h3>مناسبت‌های این روز</h3>'+(displayed||(yearCoverage(selected.y)==="reviewed-nonreligious"?'<p class="muted">مناسبتی ثبت نشده است.</p>':""))+occasionStatus(selected.y)+'</div>';
+ return '<div class="occasion-panel"><h3>مناسبت‌های این روز</h3>'+(displayed||(["reviewed-nonreligious","reviewed-partial-month"].includes(coverage)?'<p class="muted">مناسبتی ثبت نشده است.</p>':""))+occasionStatus(selected.y,selected.m)+'</div>';
 }
 function details(){
  const ms=toMs(selected.y,selected.m,selected.d),day=dateKey(selected),list=notes[day]||[];
@@ -185,7 +187,7 @@ function render(){
  for(const y of years){
   if(!requestedYears.has(y)){requestedYears.add(y);loadYear(y).then(refreshOccasions);}
  }
- root.innerHTML=header()+(feedback?'<div class="message" role="status">'+escape(feedback)+'</div>':'')+notesWarning()+(view==="month"?monthPage():view==="year"?yearPage():view==="convert"?convertPage():notesPage())+'<footer class="foot signature" data-version="0.6.0"><bdi>McKaren</bdi> · نسخهٔ '+fa('0.6.0')+'<p class="storage-note">یادداشت‌ها و کارها فقط در همین مرورگر می‌مانند. برای انتقال به مرورگر یا نشانی دیگر، فایل پشتیبان بگیر.</p></footer></div>';
+ root.innerHTML=header()+(feedback?'<div class="message" role="status">'+escape(feedback)+'</div>':'')+notesWarning()+(view==="month"?monthPage():view==="year"?yearPage():view==="convert"?convertPage():notesPage())+'<footer class="foot signature" data-version="0.6.2"><bdi>McKaren</bdi> · نسخهٔ '+fa('0.6.2')+'<p class="storage-note">یادداشت‌ها و کارها فقط در همین مرورگر می‌مانند. برای انتقال به مرورگر یا نشانی دیگر، فایل پشتیبان بگیر.</p></footer></div>';
 }
 function refreshOccasions(){
  if(view!=="month"&&view!=="year")return;

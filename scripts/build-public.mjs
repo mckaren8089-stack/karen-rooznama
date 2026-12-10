@@ -9,7 +9,7 @@ const runtime=[
  'index.html','app.js','style.css','core.mjs','events.mjs','notes.mjs','notes-store.mjs',
  'tasks.mjs','tasks-store.mjs','sw.js','manifest.webmanifest','assets/faravahar.svg',
  'icons/faravahar-192.png','icons/faravahar-512.png','icons/faravahar-maskable-512.png',
- 'data/years/1405.json','LICENSE'
+ 'data/years/1405.json','data/years/1406.json','LICENSE'
 ];
 mkdirSync(dirname(output),{recursive:true});
 const stage=mkdtempSync(join(dirname(output),'.rooznama-dist-'));
