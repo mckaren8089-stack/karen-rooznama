@@ -31,10 +31,18 @@ export function importNotes(json,current){
   try{payload=JSON.parse(json);}catch{throw Error("فایل JSON معتبر نیست.");}
   if(!payload||typeof payload!=="object"||Array.isArray(payload))throw Error("ساختار فایل پشتیبان معتبر نیست.");
   if("app" in payload&&payload.app!=="karen-rooznama")throw Error("این فایل متعلق به روزنمای کارن نیست.");
+  if(payload.kind==="tasks")throw Error("این فایل پشتیبان کارهاست، نه یادداشت‌ها.");
+  if("version" in payload&&payload.version!==1)throw Error("نسخهٔ فایل پشتیبان پشتیبانی نمی‌شود.");
   const data="notes" in payload?payload.notes:payload;
   if(!data||typeof data!=="object"||Array.isArray(data))throw Error("بخش یادداشت‌ها در فایل معتبر نیست.");
   const imported=normalizeNotes(data);
-  if(Object.keys(data).length>0&&Object.keys(imported).length===0)throw Error("یادداشت معتبری در فایل پیدا نشد.");
+  // Restore is all-or-nothing: do not silently trim, discard, or shorten records.
+  for(const [day,items] of Object.entries(data)){
+    const clean=imported[day];
+    if(!Array.isArray(items)||!clean||clean.length!==items.length||items.some((item,i)=>item!==clean[i])){
+      throw Error("فایل پشتیبان کاملاً سالم نیست؛ هیچ یادداشتی از آن ذخیره نشد.");
+    }
+  }
   const merged=normalizeNotes(current);
   let newNotes=0;
   for(const [day,items] of Object.entries(imported)){
@@ -43,7 +51,8 @@ export function importNotes(json,current){
     for(const text of existing)have.set(text,(have.get(text)||0)+1);
     for(const text of items){
       needed.set(text,(needed.get(text)||0)+1);
-      if((have.get(text)||0)<needed.get(text)&&existing.length<MAX_PER_DAY){
+      if((have.get(text)||0)<needed.get(text)){
+        if(existing.length>=MAX_PER_DAY)throw Error("ظرفیت یادداشت‌های یکی از روزها کافی نیست؛ بازیابی فایل انجام نشد.");
         existing.push(text);
         have.set(text,(have.get(text)||0)+1);
         newNotes++;

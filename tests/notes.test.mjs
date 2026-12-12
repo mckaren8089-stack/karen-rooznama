@@ -48,3 +48,26 @@ test('local search folds Arabic/Persian typing and preserves original note indic
  assert.deepEqual(noteSearchIndices(list,'هیچ'),[]);
  assert.deepEqual(list,['یادداشت دیگر','پیگیری جلسه‌ی ۲','كِتاب-3','گفت‌وگو در جلسه ۳']);
 });
+
+test("Backup import rejects the whole file instead of silently dropping malformed notes",()=>{
+ const today="1405-8-7",original={[today]:["قبلی"]};
+ for(const notes of [
+  {[today]:["خوانا"],"1405-12-31":["نامعتبر"]},
+  {[today]:["خوانا",42]},
+  {[today]:["خوانا","X".repeat(141)]},
+  {[today]:Array.from({length:201},(_,i)=>"یادداشت "+i)},
+ ]) assert.throws(()=>importNotes(JSON.stringify({app:"karen-rooznama",version:1,notes}),original),/سالم|فایل/);
+ assert.deepEqual(original,{[today]:["قبلی"]});
+});
+test("Backup import rejects insufficient capacity and preserves existing notes",()=>{
+ const day="1405-8-7",original={[day]:Array.from({length:199},(_,i)=>"قدیمی "+i)};
+ assert.throws(()=>importNotes(exportNotes({[day]:["یک","دو"],"1405-2-1":["روی روز دیگر"]}),original),/ظرفیت/);
+ assert.equal(original[day].length,199);
+ assert.deepEqual(Object.keys(original),[day]);
+});
+test("Notes rejects tasks and future formats but accepts the original unwrapped backup",()=>{
+ const notes={"1405-8-7":["یادداشت سالم"]};
+ assert.throws(()=>importNotes(JSON.stringify({app:"karen-rooznama",version:2,notes}),{}),/نسخه/);
+ assert.throws(()=>importNotes(JSON.stringify({app:"karen-rooznama",version:1,kind:"tasks",tasks:{}}),{}),/کارها/);
+ assert.deepEqual({...importNotes(JSON.stringify(notes),{}).notes},notes);
+});
