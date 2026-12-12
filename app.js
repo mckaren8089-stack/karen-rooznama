@@ -362,21 +362,34 @@ document.addEventListener("change",async e=>{
  }catch(err){feedback="بازیابی انجام نشد: "+(err?.message||"فایل نامعتبر است.");}
  render();
 });
+// A storage event from another tab must not replace a live editor.
+function editorPending(addId,editId){
+ const add=root.querySelector("#"+addId),input=add?.querySelector("input");
+ return Boolean(root.querySelector("#"+editId)||input?.value||
+  document.activeElement?.closest?.("#"+addId+",#"+editId));
+}
 window.addEventListener("storage",event=>{
- if(event.key!==TASKS_KEY&&event.key!==null)return;
- const active=document.activeElement?.closest?.("#taskform,#taskeditform");
- if(active){showFeedback("کارها در زبانه دیگری تغییر کرده‌اند. صفحه را تازه‌سازی کن.");return;}
- try{taskState=readTasks(window.localStorage);tasks=taskState.tasks;editingTask=null;feedback="کارها با تغییرات زبانه دیگر هماهنگ شدند.";render();}
- catch{showFeedback("ارتباط با حافظه کارها قطع شده است.");}
-});
-window.addEventListener("storage",event=>{
- if(event.key!==NOTES_KEY&&event.key!==null)return;
- const focused=document.activeElement?.closest?.("#noteform,#editform");
- if(focused){showFeedback("یادداشت‌ها در زبانه دیگری تغییر کرده‌اند. برای دیدن نسخه جدید، صفحه را تازه‌سازی کن.");return;}
+ const noteChanged=event.key===NOTES_KEY||event.key===null;
+ const taskChanged=event.key===TASKS_KEY||event.key===null;
+ if(!noteChanged&&!taskChanged)return;
+ const notePending=editorPending("noteform","editform");
+ const taskPending=editorPending("taskform","taskeditform");
  try{
-  noteState=readNotes(window.localStorage);notes=noteState.notes;editing=null;
-  feedback="یادداشت‌ها با تغییرات زبانه دیگر هماهنگ شدند.";render();
- }catch{showFeedback("ارتباط با حافظه یادداشت‌ها قطع شده است.");}
+  if(noteChanged&&!notePending){
+   noteState=readNotes(window.localStorage);notes=noteState.notes;editing=null;
+  }
+  if(taskChanged&&!taskPending){
+   taskState=readTasks(window.localStorage);tasks=taskState.tasks;editingTask=null;
+  }
+  if(notePending||taskPending){
+   const conflict=(noteChanged&&notePending)||(taskChanged&&taskPending);
+   showFeedback(conflict
+    ?"داده‌ها در زبانهٔ دیگری تغییر کرده‌اند. متن فعلی هنوز ثبت نشده؛ اگر ذخیره نشد، پیش از تازه‌سازی آن را کپی کن."
+    :"داده‌های زبانهٔ دیگر دریافت شدند؛ متن در حال نوشتن دست‌نخورده ماند.");
+   return;
+  }
+  feedback="داده‌ها با تغییرات زبانهٔ دیگر هماهنگ شدند.";render();
+ }catch{showFeedback("ارتباط با حافظهٔ محلی قطع شده است.");}
 });
 render();
 // Update only live indicators: never replace an in-progress note/task form.
