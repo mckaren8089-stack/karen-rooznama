@@ -39,9 +39,11 @@ jobs:
               assert image.format=="PNG" and image.size==(size,size)
           assert Image.open("icons/faravahar-maskable-512.png").size==(512,512)
           PY
+      - name: Assemble allowlisted public runtime
+        run: node scripts/build-public.mjs
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: .
+          path: dist
       - id: deployment
         uses: actions/deploy-pages@v5

@@ -53,3 +53,13 @@ export function importNotes(json,current){
   }
   return {notes:merged,added:newNotes};
 }
+
+// Match personal text locally without changing the stored spelling or index.
+export function noteSearchIndices(items,query){
+ const fold=s=>String(s).normalize("NFKC")
+  .replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)<1776?1632:1776)))
+  .replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/\p{Mark}/gu,"")
+  .replace(/\u0640/g,"").replace(/[\s\u200c\u200d]+/gu," ").trim().toLocaleLowerCase("fa");
+ const terms=fold(query).split(" ").filter(Boolean);
+ return items.flatMap((item,index)=>terms.every(t=>fold(item).includes(t))?[index]:[]);
+}

@@ -26,10 +26,25 @@ export {loadYear,yearCoverage};
 
 // Derive both endpoints from the actual Persian month, including leap Esfand.
 export function gregorianMonthRange(y,m){
- const start=toMs(y,m,1),next=shift(y,m,1),end=toMs(next.y,next.m,1)-DAY;
+ const start=toMs(y,m,1),end=start+(monthLength(y,m)-1)*DAY;
  const fmt=new Intl.DateTimeFormat("fa-IR-u-ca-gregory",{timeZone:"UTC",month:"long",year:"numeric"});
  return fmt.format(new Date(start))+" – "+fmt.format(new Date(end));
 }
 export function todayLabel(day){
  return weekdays[weekday(toMs(day.y,day.m,day.d))]+"، "+fa(day.d)+" "+months[day.m-1]+" "+fa(day.y);
+}
+
+export function parseDateNumber(value){
+ const digits=String(value).trim().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)<1776?1632:1776)));
+ return /^\d{1,4}$/.test(digits)?Number(digits):NaN;
+}
+export function keyboardDayDelta(key){
+ return ({ArrowLeft:1,ArrowRight:-1,ArrowUp:-7,ArrowDown:7})[key]??null;
+}
+
+export function monthLength(y,m){
+ if(!Number.isInteger(y)||y<1200||y>1600||!Number.isInteger(m)||m<1||m>12)throw Error("Invalid month");
+ if(m<7)return 31;
+ if(m<12)return 30;
+ try{toMs(y,12,30);return 30;}catch{return 29;}
 }

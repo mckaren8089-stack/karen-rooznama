@@ -1,13 +1,14 @@
-import {months,weekdays,fa,jalali,gregorian,toMs,shift,weekday,tehran,compare,dateKey,eventsOn,isHoliday,loadYear,yearCoverage,gregorianMonthRange,todayLabel} from "./core.mjs";
-import {normalizeNotes,noteCount,sortedDays,exportNotes,importNotes} from "./notes.mjs";
+import {months,weekdays,fa,jalali,gregorian,toMs,shift,weekday,tehran,compare,dateKey,eventsOn,isHoliday,loadYear,yearCoverage,gregorianMonthRange,todayLabel,parseDateNumber,keyboardDayDelta,monthLength} from "./core.mjs";
+import {normalizeNotes,noteCount,sortedDays,exportNotes,importNotes,noteSearchIndices} from "./notes.mjs";
 import {NOTES_KEY,readNotes,commitNotes,restorePrevious,recoverFromExternalFile,savedRawForRescue} from "./notes-store.mjs";
 import {validateTasks,taskCount,exportTasks,importTasks,MAX_TASKS_PER_DAY} from "./tasks.mjs";
 import {TASKS_KEY,readTasks,commitTasks,restorePreviousTasks,recoverTasks} from "./tasks-store.mjs";
 const root=document.getElementById("app");
 const today=()=>tehran().day;
 let selected=today(),month={y:selected.y,m:selected.m},view="month";
-let converterMode="j2g",conversion=null,convertError="",feedback="",editing=null;
+let converterMode="j2g",conversion=null,convertError="",convertDraft=null,feedback="",editing=null;
 const requestedYears=new Set();
+let noteQuery="", jumpOpen=false, jumpError="", jumpDraft=null, backupOpen=false;
 let noteState;
 try{noteState=readNotes(window.localStorage);}
 catch{noteState={notes:Object.create(null),raw:null,previousAvailable:false,fault:"مرورگر اجازه دسترسی به حافظه یادداشت‌ها را نمی‌دهد."};}
@@ -95,25 +96,28 @@ function header(){
 }
 function nav(title,subtitle=""){return '<div class="head"><div class="arrows"><button class="btn" data-act="prev" aria-label="قبلی">❯</button><button class="btn" data-act="next" aria-label="بعدی">❮</button></div><div class="monthtitle"><h2>'+title+'</h2>'+(subtitle?'<div class="muted gregorianrange">'+subtitle+'</div>':'')+'</div></div>';}
 function grid(){
- const start=toMs(month.y,month.m,1),offset=weekday(start),n=shift(month.y,month.m,1),len=(toMs(n.y,n.m,1)-start)/86400000,total=Math.ceil((offset+len)/7)*7;
+ const start=toMs(month.y,month.m,1),offset=weekday(start),len=monthLength(month.y,month.m),total=Math.ceil((offset+len)/7)*7;
  let html='<div class="week">'+["ش","ی","د","س","چ","پ","ج"].map(x=>'<span>'+x+'</span>').join("")+'</div><div class="days">';
  for(let i=0;i<total;i++){
   const ms=start+(i-offset)*86400000,d=jalali(ms),g=gregorian(ms),inside=d.y===month.y&&d.m===month.m,chosen=compare(d,selected)===0,now=compare(d,today())===0,holiday=isHoliday(d,ms),count=(notes[dateKey(d)]||[]).length,taskN=(tasks[dateKey(d)]||[]).filter(t=>!t.done).length;
-  html+='<button type="button" data-act="pick" data-ms="'+ms+'" class="day'+(inside?"":" out")+(chosen?" chosen":"")+(now?" now":"")+(holiday?" holiday":"")+'" aria-label="'+formatJ(d)+(count?"، "+fa(count)+" یادداشت":"")+(taskN?"، "+fa(taskN)+" کار باقی‌مانده":"")+'" aria-pressed="'+chosen+'"><span class="num">'+fa(d.d)+'</span><span class="gr">'+g.d+'</span>'+(count?'<span class="daynote" title="تعداد یادداشت">'+fa(count)+'</span>':'')+(taskN?'<span class="daytask" title="کار انجام‌نشده">'+fa(taskN)+'</span>':'')+'</button>';
+  html+='<button type="button" data-act="pick" data-ms="'+ms+'" class="day'+(inside?"":" out")+(chosen?" chosen":"")+(now?" now":"")+(holiday?" holiday":"")+'" aria-label="'+formatJ(d)+(count?"، "+fa(count)+" یادداشت":"")+(taskN?"، "+fa(taskN)+" کار باقی‌مانده":"")+'"'+' tabindex="'+(chosen?0:-1)+'"'+(d.y<1200||d.y>1600?' disabled':'')+' aria-current="'+(now?"date":"false")+'" aria-pressed="'+chosen+'"><span class="num">'+fa(d.d)+'</span><span class="gr">'+g.d+'</span>'+(count?'<span class="daynote" title="تعداد یادداشت">'+fa(count)+'</span>':'')+(taskN?'<span class="daytask" title="کار انجام‌نشده">'+fa(taskN)+'</span>':'')+'</button>';
  }
- return html+'</div><p class="muted calendarhint">روز دلخواه را لمس کن تا جزئیات و یادداشت‌های همان روز را ببینی. عدد کوچک کنار روز، تعداد یادداشت‌هاست.</p>';
+ return html+'</div><div class="calendarlegend" aria-label="راهنمای نشان‌های تقویم"><span><i class="legendmark legendnote" aria-hidden="true"></i> یادداشت</span><span><i class="legendmark legendtask" aria-hidden="true"></i> کار باقی‌مانده</span><span><i class="legendmark legendholiday" aria-hidden="true"></i> تعطیل</span></div>';
 }
-function noteItems(day,items){
- return items.map((x,i)=>{
+function noteItems(day,items,indices=items.map((_,i)=>i)){
+ return indices.map(i=>{
+  const x=items[i];
   if(editing&&editing.key===day&&editing.index===i){
    return '<form class="noteedit" id="editform" data-key="'+day+'" data-index="'+i+'"><input name="content" maxlength="140" required aria-label="ویرایش یادداشت" value="'+escape(x)+'"><button type="submit" class="btn primary">ذخیره</button><button type="button" class="btn" data-act="cancel-edit">لغو</button></form>';
   }
   return '<div class="noteitem"><span>'+escape(x)+'</span><button type="button" class="noteeditbtn" data-act="edit" data-key="'+day+'" data-index="'+i+'" aria-label="ویرایش یادداشت">ویرایش</button><button type="button" class="remove" data-act="delete" data-key="'+day+'" data-index="'+i+'" aria-label="حذف یادداشت">×</button></div>';
  }).join("");
 }
-function occasionStatus(year){
- const status=yearCoverage(year);
+function occasionStatus(year,sourceMonth){
+ const status=yearCoverage(year,sourceMonth);
  if(status==="reviewed-nonreligious")return "";
+ if(status==="reviewed-partial-month")return '<p class="muted" role="status">مناسبت‌های غیرمذهبی این ماه بازبینی شده‌اند؛ پوشش همهٔ ماه‌های '+fa(year)+' هنوز کامل نیست.</p>';
+ if(status==="month-not-imported")return '<p class="muted" role="status">مناسبت‌های رسمی این ماه هنوز به روزنما افزوده نشده‌اند. تاریخ‌ها و یادداشت‌ها قابل استفاده‌اند.</p>';
  if(status==="not-imported")return '<p class="muted" role="status">مناسبت‌های رسمی سال '+fa(year)+' هنوز به روزنما افزوده نشده‌اند. تاریخ‌ها و یادداشت‌ها قابل استفاده‌اند.</p>';
  if(status==="unavailable")return '<p class="muted" role="status">مناسبت‌های سال '+fa(year)+' فعلاً در دسترس نیستند.</p><button class="btn" type="button" data-act="retry-year" data-year="'+year+'">تلاش دوباره برای دریافت مناسبت‌ها</button>';
  if(status==="pending-load")return '<p class="muted" role="status">در حال دریافت مناسبت‌های رسمی این سال…</p>';
@@ -139,49 +143,81 @@ function taskSection(day){
  +(taskState.fault&&taskState.raw!==null?'<button type="button" class="btn" data-act="task-export-raw">دریافت داده خام</button>':'')
  +'</div><input type="file" id="tasksbackupfile" accept=".json,application/json" hidden aria-label="انتخاب فایل پشتیبان کارها"></section>';
 }
-function details(){
- const ms=toMs(selected.y,selected.m,selected.d),day=dateKey(selected),list=notes[day]||[],events=eventsOn(selected);
+function occasionPanel(){
+ const ms=toMs(selected.y,selected.m,selected.d),events=eventsOn(selected),coverage=yearCoverage(selected.y,selected.m);
  const displayed=(weekday(ms)===6?'<div class="event h">جمعه · تعطیلی هفتگی</div>':'')+events.map(x=>'<div class="event'+(x.holiday?' h':'')+'">'+escape(x.title)+'</div>').join("");
- return '<aside class="card details" id="details"><div class="muted">'+weekdays[weekday(ms)]+'</div><div class="datebig">'+fa(selected.d)+'</div><h2>'+months[selected.m-1]+' '+fa(selected.y)+'</h2><div class="muted" dir="ltr">'+escape(gdate(ms))+'</div><div class="rule"></div><h3>مناسبت‌های این روز</h3>'+(displayed||((yearCoverage(selected.y)==="reviewed-nonreligious")?'<p class="muted">مناسبتی ثبت نشده است.</p>':""))+occasionStatus(selected.y)+'<div class="rule"></div><h3>یادداشت‌های '+formatJ(selected)+' <span class="countpill">'+fa(list.length)+'</span></h3><form id="noteform" class="noteform"><input maxlength="140" required aria-label="یادداشت روز" placeholder="یادداشت جدید برای همین روز…"><button type="submit" class="btn primary" '+(noteState.fault?'disabled':'')+'>ثبت</button></form>'+(list.length?noteItems(day,list):'<p class="muted">هنوز یادداشتی برای این روز ثبت نشده است.</p>')+'<button type="button" data-act="viewnotes" class="btn allnotes">دیدن همه یادداشت‌ها ('+fa(noteCount(notes))+')</button>'+taskSection(day)+'</aside>';
+ return '<div class="occasion-panel"><h3>مناسبت‌های این روز</h3>'+(displayed||(["reviewed-nonreligious","reviewed-partial-month"].includes(coverage)?'<p class="muted">مناسبتی ثبت نشده است.</p>':""))+occasionStatus(selected.y,selected.m)+'</div>';
 }
-function monthPage(){return '<main class="layout"><section class="card">'+nav(months[month.m-1]+' '+fa(month.y),gregorianMonthRange(month.y,month.m))+grid()+'</section>'+details()+'</main>';}
+function details(){
+ const ms=toMs(selected.y,selected.m,selected.d),day=dateKey(selected),list=notes[day]||[];
+ return '<aside class="card details" id="details"><div class="muted">'+weekdays[weekday(ms)]+'</div><div class="datebig">'+fa(selected.d)+'</div><h2>'+months[selected.m-1]+' '+fa(selected.y)+'</h2><div class="muted" dir="ltr">'+escape(gdate(ms))+'</div><div class="rule"></div>'+occasionPanel()+'<div class="rule"></div><h3>یادداشت‌های '+formatJ(selected)+' <span class="countpill">'+fa(list.length)+'</span></h3><form id="noteform" class="noteform"><input maxlength="140" required aria-label="یادداشت روز" placeholder="یادداشت جدید برای همین روز…"><button type="submit" class="btn primary" '+(noteState.fault?'disabled':'')+'>ثبت</button></form>'+(list.length?noteItems(day,list):'<p class="muted">هنوز یادداشتی برای این روز ثبت نشده است.</p>')+'<button type="button" data-act="viewnotes" class="btn allnotes">دیدن همه یادداشت‌ها ('+fa(noteCount(notes))+')</button>'+taskSection(day)+'</aside>';
+}
+function monthPage(){
+ const n=(label,name,value,maxlength)=>'<label>'+label+'<input name="'+name+'" inputmode="numeric" type="text" maxlength="'+maxlength+'" required value="'+escape(fa(value))+'"></label>';
+ return '<main class="layout"><section class="card">'+nav(months[month.m-1]+' '+fa(month.y),gregorianMonthRange(month.y,month.m))+grid()
+ +'<div class="calendaractions"><button type="button" class="btn" data-act="jump-toggle" aria-controls="jumpform" aria-expanded="'+jumpOpen+'">رفتن به تاریخ</button></div>'
+ +(jumpOpen?'<form class="quickdate" id="jumpform">'+n("سال","y",jumpDraft?.y??selected.y,4)+n("ماه","m",jumpDraft?.m??selected.m,2)+n("روز","d",jumpDraft?.d??selected.d,2)+'<button class="btn primary" type="submit">نمایش روز</button>'+ (jumpError?'<p class="error" role="alert">'+escape(jumpError)+'</p>':'')+'</form>':'<div id="jumpform" hidden></div>')
+ +'</section>'+details()+'</main>';
+}
 function yearPage(){return '<main class="layout"><section class="card">'+nav('سال '+fa(month.y))+'<div class="yeargrid">'+months.map((m,i)=>'<button class="monthbtn" data-act="openmonth" data-m="'+(i+1)+'">'+m+'</button>').join("")+'</div></section>'+details()+'</main>';}
 function dateInputs(d){
- return '<div class="converter"><label>سال<input name="y" type="number" inputmode="numeric" min="'+(converterMode==="j2g"?"1200":"1822")+'" max="'+(converterMode==="j2g"?"1600":"2200")+'" required value="'+d.y+'"></label><label>ماه<input name="m" type="number" inputmode="numeric" min="1" max="12" required value="'+d.m+'"></label><label>روز<input name="d" type="number" inputmode="numeric" min="1" max="31" required value="'+d.d+'"></label><button class="btn primary" type="submit">تبدیل تاریخ</button></div>';
+ const field=(label,name,value,len)=>'<label>'+label+'<input name="'+name+'" type="text" inputmode="numeric" maxlength="'+len+'" required value="'+escape(fa(value))+'"></label>';
+ return '<div class="converter">'+field("سال","y",d.y,4)+field("ماه","m",d.m,2)+field("روز","d",d.d,2)+'<button class="btn primary" type="submit">تبدیل تاریخ</button></div>';
 }
 function convertPage(){
- const isJ=converterMode==="j2g",g=gregorian(toMs(selected.y,selected.m,selected.d)),defaultDate=isJ?selected:g;
+ const isJ=converterMode==="j2g",g=gregorian(toMs(selected.y,selected.m,selected.d)),defaultDate=convertDraft||(isJ?selected:g);
  return '<main class="card"><h2>تبدیل تاریخ دوطرفه</h2><div class="convertmodes"><button type="button" class="btn'+(isJ?' primary':'')+'" data-act="direction" data-dir="j2g">شمسی به میلادی</button><button type="button" class="btn'+(!isJ?' primary':'')+'" data-act="direction" data-dir="g2j">میلادی به شمسی</button></div><p class="muted">تاریخ '+(isJ?'شمسی':'میلادی')+' را وارد کن تا معادل '+(isJ?'میلادی':'شمسی')+' آن نمایش داده شود.</p><form id="convertform">'+dateInputs(defaultDate)+'</form>'+(conversion?'<div class="result" role="status"><span class="muted">نتیجه تبدیل</span><strong>'+escape(conversion.label)+'</strong><button class="btn" type="button" data-act="jump">نمایش این روز در تقویم</button></div>':'')+(convertError?'<p class="error" role="alert">'+escape(convertError)+'</p>':'')+'</main>';
 }
 function notesPage(){
- const count=noteCount(notes),days=sortedDays(notes);
- return '<main class="card"><div class="head"><h2>همه یادداشت‌های من</h2><span class="countpill">'+fa(count)+' یادداشت</span></div><p class="muted">یادداشت‌ها به روز مربوط وصل‌اند. با لمس تاریخ، همان روز در تقویم باز می‌شود. اطلاعات فقط روی همین مرورگر ذخیره می‌شوند.</p><div class="backuptools"><button class="btn" type="button" data-act="export" '+(count?'':'disabled')+'>دریافت پشتیبان JSON</button><button class="btn" type="button" data-act="import">بازیابی از JSON</button>'+(noteState.previousAvailable?'<button class="btn" type="button" data-act="restore-previous">بازیابی نسخه ذخیره‌شده قبلی</button>':'')+'<input type="file" id="backupfile" accept=".json,application/json" hidden aria-label="انتخاب فایل پشتیبان JSON"></div>'+(!count?'<div class="empty">'+(noteState.fault?'یادداشت‌ها قابل خواندن نیستند؛ لطفاً از ابزار بازیابی بالا استفاده کن.':'هنوز یادداشتی ثبت نشده است. از نمای ماه، یک روز را انتخاب کن و یادداشت بنویس.')+'</div>':'<div class="notehistory">'+days.map(day=>{const bits=day.split("-").map(Number),j={y:bits[0],m:bits[1],d:bits[2]};return '<section class="historyday"><div class="historyhead"><button type="button" class="btn" data-act="open-noted-day" data-key="'+day+'">'+formatJ(j)+' · مشاهده در تقویم</button><span class="muted">'+fa(notes[day].length)+' یادداشت</span></div>'+noteItems(day,notes[day])+'</section>';}).join("")+'</div>')+'<p class="muted">بازیابی با یادداشت‌های موجود ادغام می‌شود و نسخه تکراری یک متن را دوباره وارد نمی‌کند. برای انتقال به دستگاه دیگر، فایل JSON را خودت منتقل کن.</p></main>';
+ const count=noteCount(notes),results=sortedDays(notes).map(day=>({day,indices:noteSearchIndices(notes[day],noteQuery)})).filter(x=>x.indices.length);
+ const matched=results.reduce((total,x)=>total+x.indices.length,0);
+ const search=count?'<form id="notesearch" class="notesearch"><label>جست‌وجوی یادداشت‌ها<input name="query" type="search" maxlength="140" value="'+escape(noteQuery)+'" placeholder="بخشی از متن یادداشت"></label><button type="submit" class="btn primary">جست‌وجو</button>'+(noteQuery?'<button type="button" class="btn" data-act="clear-note-search">پاک‌کردن فیلتر</button>':'')+'</form>':'';
+ const empty=!count?(noteState.fault?'یادداشت‌ها قابل خواندن نیستند؛ لطفاً از ابزار بازیابی بالا استفاده کن.':'هنوز یادداشتی ثبت نشده است. از نمای ماه، یک روز را انتخاب کن و یادداشت بنویس.'):'یادداشتی با این عبارت پیدا نشد.';
+ const history=results.length?'<div class="notehistory">'+results.map(({day,indices})=>{
+  const [y,m,d]=day.split("-").map(Number);
+  return '<section class="historyday"><div class="historyhead"><button type="button" class="btn" data-act="open-noted-day" data-key="'+day+'">'+formatJ({y,m,d})+' · مشاهده در تقویم</button><span class="muted">'+fa(indices.length)+' یادداشت</span></div>'+noteItems(day,notes[day],indices)+'</section>';
+ }).join("")+'</div>':'<div class="empty">'+empty+'</div>';
+ return '<main class="card"><div class="head"><h2>همه یادداشت‌های من</h2><span class="countpill">'+fa(count)+' یادداشت</span></div><p class="muted">با لمس تاریخ، همان روز در تقویم باز می‌شود. اطلاعات فقط روی همین مرورگر ذخیره می‌شوند.</p>'+search+(noteQuery?'<p class="muted" role="status">'+fa(matched)+' نتیجه از '+fa(count)+' یادداشت</p>':'')+history
+ +'<details class="note-backup"'+(backupOpen||noteState.fault?' open':'')+'><summary>پشتیبان و بازیابی یادداشت‌ها</summary><div class="backuptools"><button class="btn" type="button" data-act="export" '+(count?'':'disabled')+'>دریافت پشتیبان JSON</button><button class="btn" type="button" data-act="import">بازیابی از JSON</button>'+(noteState.previousAvailable?'<button class="btn" type="button" data-act="restore-previous">بازیابی نسخه ذخیره‌شده قبلی</button>':'')+'<input type="file" id="backupfile" accept=".json,application/json" hidden aria-label="انتخاب فایل پشتیبان JSON"></div><p class="muted">پشتیبان همیشه همهٔ یادداشت‌ها را دارد، حتی اگر جست‌وجو فعال باشد. بازیابی یادداشت تکراری اضافه نمی‌کند.</p></details></main>';
 }
 function render(){
+ const oldBackup=root.querySelector(".note-backup");
+ if(oldBackup)backupOpen=oldBackup.open;
  const years=[month.y,selected.y];
  for(const y of years){
-  if(!requestedYears.has(y)){requestedYears.add(y);loadYear(y).then(()=>render());}
+  if(!requestedYears.has(y)){requestedYears.add(y);loadYear(y).then(refreshOccasions);}
  }
- root.innerHTML=header()+(feedback?'<div class="message" role="status">'+escape(feedback)+'</div>':'')+notesWarning()+(view==="month"?monthPage():view==="year"?yearPage():view==="convert"?convertPage():notesPage())+'<footer class="foot signature" data-version="0.5.1"><bdi>McKaren</bdi> · نسخهٔ '+fa('0.5.1')+'</footer></div>';
+ root.innerHTML=header()+(feedback?'<div class="message" role="status">'+escape(feedback)+'</div>':'')+notesWarning()+(view==="month"?monthPage():view==="year"?yearPage():view==="convert"?convertPage():notesPage())+'<footer class="foot signature" data-version="0.6.3"><bdi>McKaren</bdi> · نسخهٔ '+fa('0.6.3')+'<p class="storage-note">یادداشت‌ها و کارها فقط در همین مرورگر می‌مانند. برای انتقال به مرورگر یا نشانی دیگر، فایل پشتیبان بگیر.</p></footer></div>';
 }
-function showDay(){render();if(window.matchMedia&&matchMedia("(max-width:760px)").matches)requestAnimationFrame(()=>document.getElementById("details")?.scrollIntoView({behavior:"smooth",block:"start"}));}
+function refreshOccasions(){
+ if(view!=="month"&&view!=="year")return;
+ // Do not replace input fields or keyboard focus when async data arrives.
+ const old=root.querySelector(".occasion-panel");
+ if(old)old.outerHTML=occasionPanel();
+ for(const cell of root.querySelectorAll(".day[data-ms]")){
+  const ms=Number(cell.dataset.ms);
+  cell.classList.toggle("holiday",isHoliday(jalali(ms),ms));
+ }
+}
+function showDay(){render();if(window.matchMedia&&matchMedia("(max-width:760px)").matches)requestAnimationFrame(()=>document.getElementById("details")?.scrollIntoView({behavior:(matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"),block:"start"}));}
 function changeMonth(step){
- if(view==="year"){month.y+=step;selected={y:month.y,m:1,d:1};return;}
- month=shift(month.y,month.m,step);
- const next=shift(month.y,month.m,1);
- const max=(toMs(next.y,next.m,1)-toMs(month.y,month.m,1))/86400000;
- selected={y:month.y,m:month.m,d:Math.min(selected.d,max)};
+ const next=view==="year"?{y:month.y+step,m:1}:shift(month.y,month.m,step);
+ if(next.y<1200||next.y>1600)return;
+ month=next;selected={...next,d:view==="year"?1:Math.min(selected.d,monthLength(next.y,next.m))};
+ jumpDraft=null;jumpError="";
 }
 document.addEventListener("click",async e=>{
  const b=e.target.closest("button[data-act]");if(!b)return;
  const act=b.dataset.act;
  if(act!=="delete")feedback="";
  switch(act){
- case "today":selected=today();month={y:selected.y,m:selected.m};view="month";break;
- case "view":view=b.dataset.view;conversion=null;convertError="";break;
+ case "today":selected=today();month={y:selected.y,m:selected.m};view="month";jumpOpen=false;jumpDraft=null;jumpError="";break;
+ case "clear-note-search":noteQuery="";editing=null;render();root.querySelector("#notesearch input")?.focus();return;
+ case "jump-toggle":jumpOpen=!jumpOpen;jumpDraft=null;jumpError="";render();(jumpOpen?root.querySelector("#jumpform input"):root.querySelector('[data-act="jump-toggle"]'))?.focus();return;
+ case "view":view=b.dataset.view;conversion=null;convertError="";convertDraft=null;break;
  case "viewnotes":view="notes";break;
- case "direction":converterMode=b.dataset.dir;conversion=null;convertError="";break;
- case "retry-year":{const y=Number(b.dataset.year);if(!Number.isInteger(y))return;requestedYears.add(y);loadYear(y).then(()=>render());render();return;}
+ case "direction":converterMode=b.dataset.dir;conversion=null;convertError="";convertDraft=null;break;
+ case "retry-year":{const y=Number(b.dataset.year);if(!Number.isInteger(y))return;requestedYears.add(y);loadYear(y).then(refreshOccasions);refreshOccasions();return;}
  case "prev":changeMonth(-1);break;
  case "next":changeMonth(1);break;
  case "pick":selected=jalali(Number(b.dataset.ms));month={y:selected.y,m:selected.m};showDay();return;
@@ -227,7 +263,29 @@ document.addEventListener("click",async e=>{
  }
  render();
 });
+document.addEventListener("keydown",e=>{
+ const source=e.target.closest?.(".day[data-ms]");
+ if(!source||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+ const n=keyboardDayDelta(e.key);
+ if(n===null)return;
+ const next=jalali(Number(source.dataset.ms)+n*86400000);
+ if(next.y<1200||next.y>1600)return;
+ e.preventDefault();selected=next;month={y:next.y,m:next.m};
+ jumpDraft=null;jumpError="";render();root.querySelector(".day.chosen")?.focus();
+});
 document.addEventListener("submit",async e=>{
+ if(e.target.id==="notesearch"){
+  e.preventDefault();noteQuery=String(new FormData(e.target).get("query")||"").trim();editing=null;
+  render();root.querySelector("#notesearch input")?.focus();return;
+ }
+ if(e.target.id==="jumpform"){
+  e.preventDefault();jumpDraft=Object.fromEntries(new FormData(e.target));
+  try{
+   selected=jalali(toMs(...["y","m","d"].map(k=>parseDateNumber(jumpDraft[k]))));month={y:selected.y,m:selected.m};
+   jumpOpen=false;jumpError="";jumpDraft=null;showDay();root.querySelector(".day.chosen")?.focus({preventScroll:true});
+  }catch{jumpError="تاریخ معتبر نیست؛ سال، ماه و روز را بررسی کن.";render();root.querySelector("#jumpform input")?.focus();}
+  return;
+ }
  if(e.target.id==="taskform"){
   e.preventDefault();const text=e.target.querySelector("input")?.value.trim();if(!text)return;
   const key=dateKey(selected),id=newTaskId();
@@ -250,7 +308,8 @@ document.addEventListener("submit",async e=>{
   const k=dateKey(selected);await changeNotes(draft=>{const list=draft[k]||[];if(list.length>=200)throw Error("حداکثر تعداد یادداشت برای این روز ثبت شده است.");list.push(value.slice(0,140));draft[k]=list;return true;},"یادداشت برای "+formatJ(selected)+" ثبت شد.");
  }
  if(e.target.id==="convertform"){
-  e.preventDefault();const data=new FormData(e.target),y=Number(data.get("y")),m=Number(data.get("m")),d=Number(data.get("d"));
+  e.preventDefault();convertDraft=Object.fromEntries(new FormData(e.target));
+  const [y,m,d]=["y","m","d"].map(k=>parseDateNumber(convertDraft[k]));
   try{
    let ms;
    if(converterMode==="j2g")ms=toMs(y,m,d);
@@ -303,21 +362,34 @@ document.addEventListener("change",async e=>{
  }catch(err){feedback="بازیابی انجام نشد: "+(err?.message||"فایل نامعتبر است.");}
  render();
 });
+// A storage event from another tab must not replace a live editor.
+function editorPending(addId,editId){
+ const add=root.querySelector("#"+addId),input=add?.querySelector("input");
+ return Boolean(root.querySelector("#"+editId)||input?.value||
+  document.activeElement?.closest?.("#"+addId+",#"+editId));
+}
 window.addEventListener("storage",event=>{
- if(event.key!==TASKS_KEY&&event.key!==null)return;
- const active=document.activeElement?.closest?.("#taskform,#taskeditform");
- if(active){showFeedback("کارها در زبانه دیگری تغییر کرده‌اند. صفحه را تازه‌سازی کن.");return;}
- try{taskState=readTasks(window.localStorage);tasks=taskState.tasks;editingTask=null;feedback="کارها با تغییرات زبانه دیگر هماهنگ شدند.";render();}
- catch{showFeedback("ارتباط با حافظه کارها قطع شده است.");}
-});
-window.addEventListener("storage",event=>{
- if(event.key!==NOTES_KEY&&event.key!==null)return;
- const focused=document.activeElement?.closest?.("#noteform,#editform");
- if(focused){showFeedback("یادداشت‌ها در زبانه دیگری تغییر کرده‌اند. برای دیدن نسخه جدید، صفحه را تازه‌سازی کن.");return;}
+ const noteChanged=event.key===NOTES_KEY||event.key===null;
+ const taskChanged=event.key===TASKS_KEY||event.key===null;
+ if(!noteChanged&&!taskChanged)return;
+ const notePending=editorPending("noteform","editform");
+ const taskPending=editorPending("taskform","taskeditform");
  try{
-  noteState=readNotes(window.localStorage);notes=noteState.notes;editing=null;
-  feedback="یادداشت‌ها با تغییرات زبانه دیگر هماهنگ شدند.";render();
- }catch{showFeedback("ارتباط با حافظه یادداشت‌ها قطع شده است.");}
+  if(noteChanged&&!notePending){
+   noteState=readNotes(window.localStorage);notes=noteState.notes;editing=null;
+  }
+  if(taskChanged&&!taskPending){
+   taskState=readTasks(window.localStorage);tasks=taskState.tasks;editingTask=null;
+  }
+  if(notePending||taskPending){
+   const conflict=(noteChanged&&notePending)||(taskChanged&&taskPending);
+   showFeedback(conflict
+    ?"داده‌ها در زبانهٔ دیگری تغییر کرده‌اند. متن فعلی هنوز ثبت نشده؛ اگر ذخیره نشد، پیش از تازه‌سازی آن را کپی کن."
+    :"داده‌های زبانهٔ دیگر دریافت شدند؛ متن در حال نوشتن دست‌نخورده ماند.");
+   return;
+  }
+  feedback="داده‌ها با تغییرات زبانهٔ دیگر هماهنگ شدند.";render();
+ }catch{showFeedback("ارتباط با حافظهٔ محلی قطع شده است.");}
 });
 render();
 // Update only live indicators: never replace an in-progress note/task form.
@@ -325,7 +397,11 @@ function refreshToday(){
  const now=tehran(),date=root.querySelector(".todaydate"),clock=root.querySelector(".clock");
  if(date)date.textContent=todayLabel(now.day);
  if(clock)clock.textContent=now.time;
- for(const cell of root.querySelectorAll(".day[data-ms]"))cell.classList.toggle("now",compare(jalali(+cell.dataset.ms),now.day)===0);
+ for(const cell of root.querySelectorAll(".day[data-ms]")){
+  const active=compare(jalali(+cell.dataset.ms),now.day)===0;
+  cell.classList.toggle("now",active);
+  cell.setAttribute("aria-current",active?"date":"false");
+ }
 }
 setInterval(refreshToday,1000);
 window.addEventListener("focus",refreshToday);
