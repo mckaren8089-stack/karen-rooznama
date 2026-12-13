@@ -1,12 +1,12 @@
 /* Offline-first app shell for Karen Rooznama. No cache access to sibling apps. */
-const VERSION="karen-rooznama-v0.5.1";
+const VERSION="karen-rooznama-v0.5.2";
 const NAVIGATION_TIMEOUT_MS=2500;
 const SHELL=[
  "./","./index.html","./app.js","./style.css","./core.mjs","./events.mjs",
  "./notes.mjs","./notes-store.mjs","./tasks.mjs","./tasks-store.mjs","./data/years/1405.json",
  "./assets/faravahar.svg","./icons/faravahar-192.png",
  "./icons/faravahar-512.png","./icons/faravahar-maskable-512.png",
- "./manifest.webmanifest"
+ "./manifest.webmanifest","./visit.js"
 ];
 const scope=new URL(self.registration.scope);
 const shellURLs=new Set(SHELL.map(path=>new URL(path,scope).href));

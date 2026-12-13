@@ -162,7 +162,7 @@ function render(){
  for(const y of years){
   if(!requestedYears.has(y)){requestedYears.add(y);loadYear(y).then(()=>render());}
  }
- root.innerHTML=header()+(feedback?'<div class="message" role="status">'+escape(feedback)+'</div>':'')+notesWarning()+(view==="month"?monthPage():view==="year"?yearPage():view==="convert"?convertPage():notesPage())+'<footer class="foot signature" data-version="0.5.1"><bdi>McKaren</bdi> · نسخهٔ '+fa('0.5.1')+'</footer></div>';
+ root.innerHTML=header()+(feedback?'<div class="message" role="status">'+escape(feedback)+'</div>':'')+notesWarning()+(view==="month"?monthPage():view==="year"?yearPage():view==="convert"?convertPage():notesPage())+'<footer class="foot signature" data-version="0.5.2"><bdi>McKaren</bdi> · نسخهٔ '+fa('0.5.2')+'</footer></div>';
 }
 function showDay(){render();if(window.matchMedia&&matchMedia("(max-width:760px)").matches)requestAnimationFrame(()=>document.getElementById("details")?.scrollIntoView({behavior:"smooth",block:"start"}));}
 function changeMonth(step){
