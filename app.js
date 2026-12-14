@@ -187,7 +187,7 @@ function render(){
  for(const y of years){
   if(!requestedYears.has(y)){requestedYears.add(y);loadYear(y).then(refreshOccasions);}
  }
- root.innerHTML=header()+(feedback?'<div class="message" role="status">'+escape(feedback)+'</div>':'')+notesWarning()+(view==="month"?monthPage():view==="year"?yearPage():view==="convert"?convertPage():notesPage())+'<footer class="foot signature" data-version="0.6.4"><bdi>McKaren</bdi> · نسخهٔ '+fa('0.6.4')+'<p class="storage-note">یادداشت‌ها و کارها فقط در همین مرورگر می‌مانند. برای انتقال به مرورگر یا نشانی دیگر، فایل پشتیبان بگیر.</p></footer></div>';
+ root.innerHTML=header()+(feedback?'<div class="message" role="status">'+escape(feedback)+'</div>':'')+notesWarning()+(view==="month"?monthPage():view==="year"?yearPage():view==="convert"?convertPage():notesPage())+'<footer class="foot signature" data-version="0.6.5"><bdi>McKaren</bdi> · نسخهٔ '+fa('0.6.5')+'<p class="storage-note">یادداشت‌ها و کارها فقط در همین مرورگر می‌مانند. برای انتقال به مرورگر یا نشانی دیگر، فایل پشتیبان بگیر.</p></footer></div>';
 }
 function refreshOccasions(){
  if(view!=="month"&&view!=="year")return;
@@ -337,8 +337,15 @@ document.addEventListener("change",async e=>{
       ?await navigator.locks.request(TASKS_KEY,{mode:"exclusive"},run):run();
     taskState=result;tasks=result.tasks;feedback="کارها از فایل بازیابی شدند؛ یک پشتیبان جدید بگیر.";render();return;
    }
-   let added=0;
-   await changeTasks(draft=>{const imported=importTasks(content,draft);added=imported.added;for(const key of Object.keys(draft))delete draft[key];Object.assign(draft,imported.tasks);return true;},()=>fa(added)+" کار جدید از پشتیبان بازیابی شد.");
+   let added=0,conflicts=0;
+   await changeTasks(draft=>{
+    const imported=importTasks(content,draft);
+    ({added,conflicts}=imported);
+    for(const key of Object.keys(draft))delete draft[key];
+    Object.assign(draft,imported.tasks);
+    return true;
+   },()=>fa(added)+" کار جدید از پشتیبان بازیابی شد."+
+    (conflicts?" نسخهٔ فعلی "+fa(conflicts)+" کار متفاوت دست‌نخورده ماند.":""));
   }catch(err){showFeedback("بازیابی کارها انجام نشد: "+(err?.message||"فایل نامعتبر است."));}
   return;
  }
