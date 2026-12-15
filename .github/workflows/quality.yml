@@ -53,10 +53,13 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.58.2
           npx playwright install --with-deps chromium
+      - name: Assemble the same runtime used by Pages
+        run: node scripts/build-public.mjs
       - name: Test UI, local data and offline shell
         env:
           UI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           UI_OUTPUT_DIR: /tmp/rooznama-ui
+          UI_SITE_DIR: dist
         run: node scripts/test-ui.cjs
       - uses: actions/upload-artifact@v7
         if: always()

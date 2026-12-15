@@ -68,3 +68,15 @@ test("rejects invalid dates, duplicate IDs, unknown fields, oversize tasks and m
  ])assert.throws(()=>validateTasks(x));
  assert.throws(()=>importTasks(exportTasks({[date]:[t("a")]}),{[date]:Array.from({length:100},(_,i)=>t("z"+i))}),/ظرفیت/);
 });
+test("task restore reports changed duplicates but preserves current tasks",()=>{
+ const current={[date]:[t("text","فعلی"),t("done","تکمیل",true),t("same","یکسان")]};
+ const backup=exportTasks({[date]:[t("text","قدیمی"),t("done","تکمیل",false),t("same","یکسان"),t("new","جدید",true)]});
+ const out=importTasks(backup,current);
+ assert.equal(out.conflicts,2);
+ assert.equal(out.added,1);
+ assert.deepEqual(out.tasks[date],[...current[date],t("new","جدید",true)]);
+ const replay=importTasks(backup,out.tasks);
+ assert.equal(replay.added,0);
+ assert.equal(replay.conflicts,2);
+ assert.deepEqual(replay.tasks,out.tasks);
+});

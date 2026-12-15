@@ -39,16 +39,20 @@ export function importTasks(json,current=Object.create(null)){
  if(!data||typeof data!=="object"||Array.isArray(data)||data.app!=="karen-rooznama"||
     data.kind!=="tasks"||data.version!==1)throw Error("این فایل پشتیبان کارهای روزنمای کارن نیست.");
  const imported=validateTasks(data.tasks),merged=validateTasks(current);
- let added=0;
+ let added=0,conflicts=0;
  for(const [day,items] of Object.entries(imported)){
   const dest=merged[day]||[];
-  const have=new Set(dest.map(x=>x.id));
+  const have=new Map(dest.map(x=>[x.id,x]));
   for(const item of items){
-   if(have.has(item.id))continue;
+   const existing=have.get(item.id);
+   if(existing){
+    if(existing.text!==item.text||existing.done!==item.done)conflicts++;
+    continue;
+   }
    if(dest.length>=MAX_TASKS_PER_DAY)throw Error("ظرفیت کارهای یک روز برای بازیابی کافی نیست.");
-   dest.push({...item});have.add(item.id);added++;
+   dest.push({...item});have.set(item.id,item);added++;
   }
   if(dest.length)merged[day]=dest;
  }
- return {tasks:merged,added};
+ return {tasks:merged,added,conflicts};
 }
