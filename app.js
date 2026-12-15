@@ -1,3 +1,4 @@
+import {nowruzText} from "./nowruz.mjs";
 import {dailyMessage,messageSource} from "./daily-message.mjs";
 import {months,weekdays,fa,jalali,gregorian,toMs,shift,weekday,tehran,compare,dateKey,eventsOn,isHoliday,loadYear,yearCoverage,gregorianMonthRange,todayLabel,parseDateNumber,keyboardDayDelta,monthLength} from "./core.mjs";
 import {normalizeNotes,noteCount,sortedDays,exportNotes,importNotes,noteSearchIndices} from "./notes.mjs";
@@ -97,7 +98,7 @@ function dailyMessageBody(){
 function header(){
  const now=tehran();
  const tabs=[["month","ماه"],["year","سال"],["convert","تبدیل تاریخ"],["notes","یادداشت‌ها"]];
- return '<div class="wrap"><header class="top"><div class="brand"><span class="logo" aria-hidden="true"><img src="./assets/faravahar.svg" alt="" width="64" height="64"></span><div><h1>روزنمای کارن</h1><div class="muted">تقویم شمسی و میلادی · ساعت ایران</div></div></div><div class="todaybar"><button data-act="today" class="btn primary">امروز</button><div class="todayinfo"><span class="todaydate">'+todayLabel(now.day)+'</span><span class="timeinfo">ساعت تهران <time class="clock" dir="ltr">'+now.time+'</time></span></div></div><aside class="daily-message" aria-label="پیام روز"><span class="daily-label">پیام روز</span><div class="daily-message-body">'+dailyMessageBody()+'</div></aside></header><nav class="tabs" aria-label="ابزارهای روزنما">'+tabs.map(([id,label])=>'<button type="button" data-act="view" data-view="'+id+'" class="'+(view===id?"active":"")+'" aria-current="'+(view===id?"page":"false")+'">'+label+(id==="notes"&&noteCount(notes)?' <span class="tabcount">'+fa(noteCount(notes))+'</span>':'')+'</button>').join("")+'</nav>';
+ return '<div class="wrap"><header class="top"><div class="brand"><span class="logo" aria-hidden="true"><img src="./assets/faravahar.svg" alt="" width="64" height="64"></span><div><h1>روزنمای کارن</h1><div class="muted">تقویم شمسی و میلادی · ساعت ایران</div></div></div><div class="todaybar"><button data-act="today" class="btn primary">امروز</button><div class="todayinfo"><span class="todaydate">'+todayLabel(now.day)+'</span><span class="timeinfo">ساعت تهران <time class="clock" dir="ltr">'+now.time+'</time></span></div></div><aside class="daily-message" aria-label="نوروز و پیام روز"><div class="nowruz-countdown" data-nowruz>'+escape(nowruzText())+'</div><span class="daily-label">پیام روز</span><div class="daily-message-body">'+dailyMessageBody()+'</div></aside></header><nav class="tabs" aria-label="ابزارهای روزنما">'+tabs.map(([id,label])=>'<button type="button" data-act="view" data-view="'+id+'" class="'+(view===id?"active":"")+'" aria-current="'+(view===id?"page":"false")+'">'+label+(id==="notes"&&noteCount(notes)?' <span class="tabcount">'+fa(noteCount(notes))+'</span>':'')+'</button>').join("")+'</nav>';
 }
 function nav(title,subtitle=""){return '<div class="head"><div class="arrows"><button class="btn" data-act="prev" aria-label="قبلی">❯</button><button class="btn" data-act="next" aria-label="بعدی">❮</button></div><div class="monthtitle"><h2>'+title+'</h2>'+(subtitle?'<div class="muted gregorianrange">'+subtitle+'</div>':'')+'</div></div>';}
 function grid(){
@@ -192,7 +193,7 @@ function render(){
  for(const y of years){
   if(!requestedYears.has(y)){requestedYears.add(y);loadYear(y).then(refreshOccasions);}
  }
- root.innerHTML=header()+(feedback?'<div class="message" role="status">'+escape(feedback)+'</div>':'')+notesWarning()+(view==="month"?monthPage():view==="year"?yearPage():view==="convert"?convertPage():notesPage())+'<footer class="foot signature" data-version="0.6.6"><bdi>McKaren</bdi> · نسخهٔ '+fa('0.6.6')+'<p class="storage-note">یادداشت‌ها و کارها فقط در همین مرورگر می‌مانند. برای انتقال به مرورگر یا نشانی دیگر، فایل پشتیبان بگیر.</p></footer></div>';
+ root.innerHTML=header()+(feedback?'<div class="message" role="status">'+escape(feedback)+'</div>':'')+notesWarning()+(view==="month"?monthPage():view==="year"?yearPage():view==="convert"?convertPage():notesPage())+'<footer class="foot signature" data-version="0.6.7"><bdi>McKaren</bdi> · نسخهٔ '+fa('0.6.7')+'<p class="storage-note">یادداشت‌ها و کارها فقط در همین مرورگر می‌مانند. برای انتقال به مرورگر یا نشانی دیگر، فایل پشتیبان بگیر.</p></footer></div>';
 }
 function refreshOccasions(){
  if(view!=="month"&&view!=="year")return;
@@ -409,6 +410,8 @@ function refreshToday(){
  const now=tehran(),date=root.querySelector(".todaydate"),clock=root.querySelector(".clock");
  if(date)date.textContent=todayLabel(now.day);
  if(clock)clock.textContent=now.time;
+ const countdown=root.querySelector("[data-nowruz]");
+ if(countdown&&countdown.textContent!==nowruzText())countdown.textContent=nowruzText();
  const message=root.querySelector(".daily-message-body");
  if(message&&message.firstElementChild?.textContent!==dailyMessage().text)message.innerHTML=dailyMessageBody();
  for(const cell of root.querySelectorAll(".day[data-ms]")){
@@ -420,4 +423,4 @@ function refreshToday(){
 setInterval(refreshToday,1000);
 window.addEventListener("focus",refreshToday);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshToday();});
-if("serviceWorker" in navigator&&location.protocol==="https:")addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+if("serviceWorker" in navigator&&window.isSecureContext)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));

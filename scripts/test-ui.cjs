@@ -28,6 +28,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
    await before.screenshot({path:output+'/before-360.png',fullPage:true});await before.close();
   }
   const context=await browser.newContext({viewport:{width:360,height:800},timezoneId:'America/Los_Angeles'});
+  await context.route('https://karen-stats.mckaren8089.workers.dev/**',route=>route.abort());
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.clock.install({time:new Date('2026-11-01T20:29:58Z')});
@@ -169,12 +170,15 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
    assert.equal((await fetch(url+'data/years/1406.json')).status,200,'reviewed 1406 data must be present in the runtime candidate');
   }
   // localhost is a secure context. Explicit registration tests the same shell.
-  await page.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;});
+  await page.waitForFunction(async()=>Boolean((await navigator.serviceWorker.getRegistration())?.active),{},{timeout:12000});
   await page.reload();await page.locator('.taskitem').waitFor();
   const onlineMessage=await page.locator('.daily-message p').innerText();
+  const onlineCountdown=await page.locator('[data-nowruz]').innerText();
+  assert.match(onlineCountdown,/روز تا تحویل سال ۱۴۰۶/);
   await context.setOffline(true);
   await page.reload();await page.locator('.taskitem').waitFor();
   assert.equal(await page.locator('.daily-message p').innerText(),onlineMessage);
+  assert.equal(await page.locator('[data-nowruz]').innerText(),onlineCountdown);
   assert.equal(await page.locator('.noteitem span').innerText(),'یادداشت آزمایشی');
   await page.locator('[data-act="next"]').click();
   assert.ok(await page.locator('.days .day').count()>27);

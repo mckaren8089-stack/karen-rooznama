@@ -6,7 +6,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const output=resolve(process.argv[2]||join(root,'dist'));
 if(basename(output)!=='dist'||existsSync(output))throw Error('Use a new, empty output path named dist; existing output is not overwritten.');
 const runtime=[
- 'index.html','app.js','daily-message.mjs','style.css','core.mjs','events.mjs','notes.mjs','notes-store.mjs',
+ 'index.html','app.js','daily-message.mjs','nowruz.mjs','visit.js','style.css','core.mjs','events.mjs','notes.mjs','notes-store.mjs',
  'tasks.mjs','tasks-store.mjs','sw.js','manifest.webmanifest','assets/faravahar.svg',
  'icons/faravahar-192.png','icons/faravahar-512.png','icons/faravahar-maskable-512.png',
  'data/years/1405.json','data/years/1406.json','LICENSE'
