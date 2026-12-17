@@ -29,6 +29,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   }
   const context=await browser.newContext({viewport:{width:360,height:800},timezoneId:'America/Los_Angeles'});
   await context.route('https://karen-stats.mckaren8089.workers.dev/**',route=>route.abort());
+  await context.route('https://app-public-settings.mckaren8089.workers.dev/v1/rooznama',route=>route.fulfill({
+   status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',
+   body:JSON.stringify({schema:1,app:'rooznama',message:'<b>راوی آزمایشی</b>',day:'2026-11-01'})
+  }));
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.clock.install({time:new Date('2026-11-01T20:29:58Z')});
@@ -50,9 +54,14 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const chosen=await page.locator('.day.chosen').getAttribute('data-ms');
   await page.locator('#noteform input').fill('پیش‌نویس آزمایشی');
   await page.locator('#taskform input').fill('کار در حال نوشتن');
-  const oldMessage=await page.locator('.daily-message p').innerText();
+  const narrator=page.locator('[data-owner-message]');
+  await narrator.filter({hasText:'راوی آزمایشی'}).waitFor({state:'visible'});
+  assert.equal(await narrator.textContent(),'راوی: <b>راوی آزمایشی</b>');
+  assert.equal(await narrator.locator('b').count(),0,'public narrator stays plain text');
+  const oldMessage=await page.locator('.daily-message-body p').innerText();
   await page.clock.runFor(3000);
-  assert.notEqual(await page.locator('.daily-message p').innerText(),oldMessage);
+  assert.notEqual(await page.locator('.daily-message-body p').innerText(),oldMessage);
+  assert.equal(await narrator.isVisible(),false,'previous Tehran date narrator must disappear at midnight');
   assert.equal(await date(),'دوشنبه، ۱۱ آبان ۱۴۰۵');
   assert.equal(await page.locator('.clock').innerText(),'۰۰:۰۰');
   assert.equal(await page.locator('.day.chosen').getAttribute('data-ms'),chosen);
