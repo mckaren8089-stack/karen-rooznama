@@ -121,3 +121,6 @@
 @media(max-width:820px){.daily-message{order:1;flex:1 1 100%;margin-inline-end:0}}
 
 .nowruz-countdown{margin:.15rem 0 .4rem;font-size:.9rem;font-weight:700;color:inherit;overflow-wrap:anywhere}
+
+[data-owner-message]{white-space:pre-wrap;overflow-wrap:anywhere;margin-block:.55rem 0}
+[data-owner-message][hidden]{display:none}

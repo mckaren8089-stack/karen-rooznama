@@ -1,3 +1,4 @@
+import {publishedText,watchPublished} from "./owner-public.mjs";
 import {nowruzText} from "./nowruz.mjs";
 import {dailyMessage,messageSource} from "./daily-message.mjs";
 import {months,weekdays,fa,jalali,gregorian,toMs,shift,weekday,tehran,compare,dateKey,eventsOn,isHoliday,loadYear,yearCoverage,gregorianMonthRange,todayLabel,parseDateNumber,keyboardDayDelta,monthLength} from "./core.mjs";
@@ -6,6 +7,7 @@ import {NOTES_KEY,readNotes,commitNotes,restorePrevious,recoverFromExternalFile,
 import {validateTasks,taskCount,exportTasks,importTasks,MAX_TASKS_PER_DAY} from "./tasks.mjs";
 import {TASKS_KEY,readTasks,commitTasks,restorePreviousTasks,recoverTasks} from "./tasks-store.mjs";
 const root=document.getElementById("app");
+let ownerMessage=null;
 const today=()=>tehran().day;
 let selected=today(),month={y:selected.y,m:selected.m},view="month";
 let converterMode="j2g",conversion=null,convertError="",convertDraft=null,feedback="",editing=null;
@@ -95,10 +97,21 @@ function dailyMessageBody(){
  const entry=dailyMessage(),source=messageSource(entry);
  return '<p>'+escape(entry.text)+'</p>'+(source?(source.url?'<a href="'+escape(source.url)+'" rel="noopener noreferrer" target="_blank">'+escape(source.label)+'</a>':'<small>'+escape(source.label)+'</small>'):"");
 }
+function ownerMessageLabel(){
+ const t=publishedText(ownerMessage,"rooznama");
+ return t?"راوی: "+t:"";
+}
+function paintOwnerMessage(){
+ const el=root.querySelector("[data-owner-message]");
+ if(!el)return;
+ const t=ownerMessageLabel();
+ if(el.textContent!==t)el.textContent=t;
+ el.hidden=!t;
+}
 function header(){
  const now=tehran();
  const tabs=[["month","ماه"],["year","سال"],["convert","تبدیل تاریخ"],["notes","یادداشت‌ها"]];
- return '<div class="wrap"><header class="top"><div class="brand"><span class="logo" aria-hidden="true"><img src="./assets/faravahar.svg" alt="" width="64" height="64"></span><div><h1>روزنمای کارن</h1><div class="muted">تقویم شمسی و میلادی · ساعت ایران</div></div></div><div class="todaybar"><button data-act="today" class="btn primary">امروز</button><div class="todayinfo"><span class="todaydate">'+todayLabel(now.day)+'</span><span class="timeinfo">ساعت تهران <time class="clock" dir="ltr">'+now.time+'</time></span></div></div><aside class="daily-message" aria-label="نوروز و پیام روز"><div class="nowruz-countdown" data-nowruz>'+escape(nowruzText())+'</div><span class="daily-label">پیام روز</span><div class="daily-message-body">'+dailyMessageBody()+'</div></aside></header><nav class="tabs" aria-label="ابزارهای روزنما">'+tabs.map(([id,label])=>'<button type="button" data-act="view" data-view="'+id+'" class="'+(view===id?"active":"")+'" aria-current="'+(view===id?"page":"false")+'">'+label+(id==="notes"&&noteCount(notes)?' <span class="tabcount">'+fa(noteCount(notes))+'</span>':'')+'</button>').join("")+'</nav>';
+ return '<div class="wrap"><header class="top"><div class="brand"><span class="logo" aria-hidden="true"><img src="./assets/faravahar.svg" alt="" width="64" height="64"></span><div><h1>روزنمای کارن</h1><div class="muted">تقویم شمسی و میلادی · ساعت ایران</div></div></div><div class="todaybar"><button data-act="today" class="btn primary">امروز</button><div class="todayinfo"><span class="todaydate">'+todayLabel(now.day)+'</span><span class="timeinfo">ساعت تهران <time class="clock" dir="ltr">'+now.time+'</time></span></div></div><aside class="daily-message" aria-label="نوروز و پیام روز"><div class="nowruz-countdown" data-nowruz>'+escape(nowruzText())+'</div><span class="daily-label">پیام روز</span><div class="daily-message-body">'+dailyMessageBody()+'</div><p data-owner-message'+(publishedText(ownerMessage,"rooznama")?'':' hidden')+'>'+escape(ownerMessageLabel())+'</p></aside></header><nav class="tabs" aria-label="ابزارهای روزنما">'+tabs.map(([id,label])=>'<button type="button" data-act="view" data-view="'+id+'" class="'+(view===id?"active":"")+'" aria-current="'+(view===id?"page":"false")+'">'+label+(id==="notes"&&noteCount(notes)?' <span class="tabcount">'+fa(noteCount(notes))+'</span>':'')+'</button>').join("")+'</nav>';
 }
 function nav(title,subtitle=""){return '<div class="head"><div class="arrows"><button class="btn" data-act="prev" aria-label="قبلی">❯</button><button class="btn" data-act="next" aria-label="بعدی">❮</button></div><div class="monthtitle"><h2>'+title+'</h2>'+(subtitle?'<div class="muted gregorianrange">'+subtitle+'</div>':'')+'</div></div>';}
 function grid(){
@@ -193,7 +206,7 @@ function render(){
  for(const y of years){
   if(!requestedYears.has(y)){requestedYears.add(y);loadYear(y).then(refreshOccasions);}
  }
- root.innerHTML=header()+(feedback?'<div class="message" role="status">'+escape(feedback)+'</div>':'')+notesWarning()+(view==="month"?monthPage():view==="year"?yearPage():view==="convert"?convertPage():notesPage())+'<footer class="foot signature" data-version="0.6.7"><bdi>McKaren</bdi> · نسخهٔ '+fa('0.6.7')+'<p class="storage-note">یادداشت‌ها و کارها فقط در همین مرورگر می‌مانند. برای انتقال به مرورگر یا نشانی دیگر، فایل پشتیبان بگیر.</p></footer></div>';
+ root.innerHTML=header()+(feedback?'<div class="message" role="status">'+escape(feedback)+'</div>':'')+notesWarning()+(view==="month"?monthPage():view==="year"?yearPage():view==="convert"?convertPage():notesPage())+'<footer class="foot signature" data-version="0.6.8"><bdi>McKaren</bdi> · نسخهٔ '+fa('0.6.8')+'<p class="storage-note">یادداشت‌ها و کارها فقط در همین مرورگر می‌مانند. برای انتقال به مرورگر یا نشانی دیگر، فایل پشتیبان بگیر.</p></footer></div>';
 }
 function refreshOccasions(){
  if(view!=="month"&&view!=="year")return;
@@ -407,6 +420,7 @@ window.addEventListener("storage",event=>{
 render();
 // Update only live indicators: never replace an in-progress note/task form.
 function refreshToday(){
+ paintOwnerMessage();
  const now=tehran(),date=root.querySelector(".todaydate"),clock=root.querySelector(".clock");
  if(date)date.textContent=todayLabel(now.day);
  if(clock)clock.textContent=now.time;
@@ -420,6 +434,7 @@ function refreshToday(){
   cell.setAttribute("aria-current",active?"date":"false");
  }
 }
+watchPublished("rooznama",value=>{ownerMessage=value;paintOwnerMessage();});
 setInterval(refreshToday,1000);
 window.addEventListener("focus",refreshToday);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshToday();});
