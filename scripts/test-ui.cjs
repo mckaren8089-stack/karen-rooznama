@@ -181,12 +181,12 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   // localhost is a secure context. Explicit registration tests the same shell.
   await page.waitForFunction(async()=>Boolean((await navigator.serviceWorker.getRegistration())?.active),{},{timeout:12000});
   await page.reload();await page.locator('.taskitem').waitFor();
-  const onlineMessage=await page.locator('.daily-message p').innerText();
+  const onlineMessage=await page.locator('.daily-message-body p').innerText();
   const onlineCountdown=await page.locator('[data-nowruz]').innerText();
   assert.match(onlineCountdown,/روز تا تحویل سال ۱۴۰۶/);
   await context.setOffline(true);
   await page.reload();await page.locator('.taskitem').waitFor();
-  assert.equal(await page.locator('.daily-message p').innerText(),onlineMessage);
+  assert.equal(await page.locator('.daily-message-body p').innerText(),onlineMessage);
   assert.equal(await page.locator('[data-nowruz]').innerText(),onlineCountdown);
   assert.equal(await page.locator('.noteitem span').innerText(),'یادداشت آزمایشی');
   await page.locator('[data-act="next"]').click();
